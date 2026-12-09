@@ -1,8 +1,9 @@
-# CFD-Package-Boundary
+# CFD-Solvers-Boundary
 
 A scientific and engineering laboratory for boundary-layer research.
-The current project contains only the initial console application; numerical
-methods and a graphical interface are not implemented yet.
+The project provides a header-only classical RK4 step for fixed-size ODE systems
+and temporary numerical checks in the console application. A graphical interface
+is not implemented yet.
 
 ## Technologies
 
@@ -33,4 +34,6 @@ cmake --build out/build/x64-release
 out\build\x64-release\CFD-Solvers-Boundary\CFD-Solvers-Boundary.exe
 ```
 
-Both configurations currently print `Hello CMake.` and exit successfully.
+Both configurations check exponential growth, a harmonic oscillator and a
+nonautonomous ODE on [0, 1]. They print errors and observed convergence orders
+and return zero if all checks pass (nonzero otherwise).
