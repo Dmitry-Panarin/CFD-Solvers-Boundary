@@ -8,6 +8,7 @@ add_executable (CFD-Solvers-Boundary
   "CFD-Solvers-Boundary.h"
   "numerics/rk4.hpp"
   "boundary_layer/blasius.hpp"
+  "boundary_layer/blasius.cpp"
 )
 
 if (MSVC)
