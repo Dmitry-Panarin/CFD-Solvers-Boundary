@@ -1,5 +1,6 @@
 # Local Codex instructions and state (at any directory level)
 AGENTS.md
+AGENT.md
 AGENTS.override.md
 .codex/
 .agents/

@@ -7,10 +7,13 @@
 #include <iomanip>
 #include <iostream>
 
-int main()
+namespace {
+
+using cfd::numerics::State;
+using cfd::numerics::rk4_step;
+
+bool check_rk4()
 {
-    using cfd::numerics::State;
-    using cfd::numerics::rk4_step;
     const auto exponential = [](double, const State<1>& y) -> State<1> {
         return {y[0]};
     };
@@ -76,6 +79,11 @@ int main()
     passed = passed && extra_passed;
     std::cout << "Input preservation, zero step, backward step: "
               << (extra_passed ? "PASS" : "FAIL") << "\n";
+    return passed;
+}
+
+bool check_blasius()
+{
     using cfd::boundary_layer::blasius_rhs;
     const State<3> sample{1.0, 2.0, 3.0};
     const State<3> wall{0.0, 0.0, 0.5};
@@ -104,7 +112,16 @@ int main()
               << blasius_next[1] << ", " << blasius_next[2] << "} "
               << (step_passed ? "PASS" : "FAIL") << "\n"
               << "Blasius input preservation: " << (preserved ? "PASS" : "FAIL") << "\n";
-    passed = passed && rhs_passed && step_passed && preserved;
+    return rhs_passed && step_passed && preserved;
+}
+
+} // namespace
+
+int main()
+{
+    const bool rk4_passed = check_rk4();
+    const bool blasius_passed = check_blasius();
+    const bool passed = rk4_passed && blasius_passed;
     std::cout << (passed ? "All checks passed.\n" : "Checks failed.\n");
     return passed ? 0 : 1;
 }
