@@ -1,4 +1,4 @@
-#include "blasius.hpp"
+﻿#include "blasius.hpp"
 
 #include <cmath>
 #include <numeric>
@@ -9,7 +9,7 @@ namespace cfd::boundary_layer {
 IntegrationResult integrate_blasius(double s, double eta_max, std::size_t steps)
 {
     IntegrationResult result;
-    // Check before adding one, so the requested point count cannot overflow.
+    // Проверка до прибавления единицы исключает переполнение числа точек.
     if (!std::isfinite(s) || !std::isfinite(eta_max) || eta_max <= 0.0
         || steps == 0 || steps >= result.profile.max_size()) {
         return result;
@@ -55,7 +55,7 @@ ShootingResult solve_blasius_shooting(const ShootingConfig& config)
     if (!std::isfinite(h) || h <= 0.0) {
         return result;
     }
-    // Keep each finite evaluation consistent with its returned profile and parameter.
+    // При неудачной пробе сохраняем согласованные данные последнего успешного расчёта.
     const auto evaluate = [&](double s) {
         ++result.integrations;
         auto integration = integrate_blasius(s, config.eta_max, config.steps);
@@ -107,7 +107,7 @@ ShootingResult solve_blasius_shooting(const ShootingConfig& config)
         if (converged()) {
             return result;
         }
-        // A small bracket without a satisfactory residual is not success.
+        // Узкий интервал не гарантирует малую невязку при погрешности интегрирования и округления.
         if (midpoint - low <= config.s_tolerance / 2.0
             && high - midpoint <= config.s_tolerance / 2.0) {
             return result;
@@ -154,7 +154,7 @@ TopferResult solve_blasius_topfer(const TopferConfig& config)
     const double auxiliary_ddf_end = auxiliary.profile.back().ddf;
     double previous_eta = -1.0;
     for (auto& point : auxiliary.profile) {
-        // Scale the independent variable as well as all three state components.
+        // Масштабирование координаты обязательно: производные относятся уже к eta, а не к xi.
         point = {point.eta / a, a * point.f, a2 * point.df, s * point.ddf};
         if (!std::isfinite(point.eta) || point.eta <= previous_eta
             || !std::isfinite(point.f) || !std::isfinite(point.df) || !std::isfinite(point.ddf)) {
@@ -173,4 +173,4 @@ TopferResult solve_blasius_topfer(const TopferConfig& config)
     return result;
 }
 
-} // namespace cfd::boundary_layer
+} // Пространство имён cfd::boundary_layer.

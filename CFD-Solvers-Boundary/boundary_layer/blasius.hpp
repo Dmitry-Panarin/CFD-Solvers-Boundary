@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "../numerics/rk4.hpp"
 
@@ -8,106 +8,145 @@
 
 namespace cfd::boundary_layer {
 
+/** @brief Безразмерная точка профиля в нормировке f''' + f*f'' = 0 без коэффициента 0.5. */
 struct SimilaritySample {
-    double eta;
-    double f;
-    double df;
-    double ddf;
+    double eta; ///< Координата подобия; во вспомогательной задаче означает xi.
+    double f;   ///< Функция тока подобия; во вспомогательной задаче означает g.
+    double df;  ///< Первая производная; в физическом профиле — относительная скорость.
+    double ddf; ///< Вторая производная по координате подобия.
 };
 
+/** @brief Исход интегрирования задачи Коши. */
 enum class IntegrationStatus {
-    success,
-    invalid_parameters,
-    numerical_error
+    success, ///< Завершены все шаги; краевое условие на бесконечности не проверялось.
+    invalid_parameters, ///< Недопустимые параметры или размер профиля.
+    numerical_error ///< Неконечное состояние или непредставимое продвижение координаты.
 };
 
+/** @brief Профиль задачи Коши и число успешно выполненных шагов. */
 struct IntegrationResult {
-    std::vector<SimilaritySample> profile;
-    IntegrationStatus status = IntegrationStatus::invalid_parameters;
-    std::size_t completed_steps = 0;
+    std::vector<SimilaritySample> profile; ///< Начальная точка и все успешные шаги.
+    IntegrationStatus status = IntegrationStatus::invalid_parameters; ///< Исход расчёта.
+    std::size_t completed_steps = 0; ///< Число успешных шагов без начальной точки.
 };
 
-// Success means completion of the IVP, not satisfaction of a far-field condition.
-// Invalid parameters yield an empty profile; numerical errors retain the finite prefix.
-// Allocation failures propagate as standard library exceptions.
+/**
+ * @brief Интегрирует f''' + f*f'' = 0 с начальными данными {0, 0, s} методом RK4.
+ * @details Постоянный шаг h=eta_max/steps; итерационного критерия сходимости нет.
+ * @param s Конечное безразмерное значение f''(0), любого знака.
+ * @param eta_max Конечная положительная безразмерная граница области.
+ * @param steps Положительное число шагов; steps+1 должно помещаться в vector, h должен быть положительным.
+ * @return Профиль и статус; неверные параметры дают пустой профиль, численная ошибка — конечный префикс.
+ * @throws std::bad_alloc При недостатке памяти для профиля.
+ * @post При успехе сохранено steps+1 точек, completed_steps равно steps.
+ * @warning Успех задачи Коши не означает решения краевой задачи; шаг не адаптируется.
+ */
 [[nodiscard]] IntegrationResult integrate_blasius(double s, double eta_max, std::size_t steps);
 
+/** @brief Безразмерные параметры стрельбы с бисекцией. */
 struct ShootingConfig {
-    double eta_max = 10.0;
-    std::size_t steps = 1000;
-    double s_low = 0.1;
-    double s_high = 1.0;
-    double residual_tolerance = 1.0e-10;
-    double s_tolerance = 1.0e-12;
-    std::size_t max_iterations = 100;
+    double eta_max = 10.0; ///< Положительная конечная граница координаты подобия.
+    std::size_t steps = 1000; ///< Число равномерных шагов каждого интегрирования.
+    double s_low = 0.1; ///< Нижняя граница f''(0).
+    double s_high = 1.0; ///< Верхняя граница f''(0), строго больше нижней.
+    double residual_tolerance = 1.0e-10; ///< Положительный допуск на |f'(eta_max)-1|.
+    double s_tolerance = 1.0e-12; ///< Положительный порог ширины интервала для остановки поиска.
+    std::size_t max_iterations = 100; ///< Положительный предел числа пробных середин.
 };
 
+/** @brief Исход метода стрельбы. */
 enum class ShootingStatus {
-    success,
-    invalid_parameters,
-    no_sign_change,
-    numerical_error,
-    no_convergence
+    success, ///< Достигнут допуск по невязке, включая границы интервала.
+    invalid_parameters, ///< Недопустимая конфигурация.
+    no_sign_change, ///< Невязки на границах одного знака и вне допуска.
+    numerical_error, ///< Ошибка интегрирования или неконечная невязка.
+    no_convergence ///< Допуск не достигнут до остановки поиска.
 };
 
+/** @brief Успешная проба середины интервала бисекции; все величины безразмерны. */
 struct ShootingIteration {
-    double s_low;
-    double s_high;
-    double s;
-    double residual;
+    double s_low; ///< Нижняя граница до обновления интервала.
+    double s_high; ///< Верхняя граница до обновления интервала.
+    double s; ///< Испытанная середина интервала.
+    double residual; ///< Значение R(s)=f'(eta_max;s)-1.
 };
 
+/** @brief Результат стрельбы; параметры и профиль соответствуют последней успешной пробе, если она была. */
 struct ShootingResult {
-    double s = 0.0;
-    std::vector<SimilaritySample> profile;
-    std::optional<double> residual;
-    std::size_t iterations = 0;
-    std::size_t integrations = 0;
-    ShootingStatus status = ShootingStatus::invalid_parameters;
-    std::vector<ShootingIteration> history;
+    double s = 0.0; ///< Последнее успешное f''(0); значимо при наличии residual.
+    std::vector<SimilaritySample> profile; ///< Соответствующий профиль либо пустой массив.
+    std::optional<double> residual; ///< Последняя конечная невязка; отсутствует до успешной пробы.
+    std::size_t iterations = 0; ///< Число попыток вычислить середину, включая неудачное интегрирование.
+    std::size_t integrations = 0; ///< Число вызовов интегратора, включая неудачные.
+    ShootingStatus status = ShootingStatus::invalid_parameters; ///< Исход поиска.
+    std::vector<ShootingIteration> history; ///< Только конечные пробы середин, без граничных проб.
 };
 
-// s, profile and residual describe the last successful IVP evaluation, if any.
-// iterations counts attempted midpoints; history contains only finite midpoint evaluations.
-// Endpoint roots require zero bisection iterations. Allocation failures propagate.
+/**
+ * @brief Решает f'''+f*f''=0, f(0)=f'(0)=0, f'(eta_max)=1 стрельбой с бисекцией.
+ * @details Ищет нуль R(s)=f'(eta_max;s)-1 после проверки границ и смены знака.
+ * Каждая проба использует integrate_blasius; середина вычисляется безопасно.
+ * @param config Область, сетка, упорядоченный конечный интервал s, положительные допуски и предел итераций.
+ * @return Статус, последнее успешное приближение, профиль и история поиска.
+ * @throws std::bad_alloc При недостатке памяти для профиля или истории.
+ * @post success означает |R(s)| <= residual_tolerance; граничный корень требует ноль итераций бисекции.
+ * @warning Малый интервал или исчерпание итераций без нужной невязки дают no_convergence.
+ * Конечная область и погрешность RK4 ограничивают точность относительно условия на бесконечности.
+ */
 [[nodiscard]] ShootingResult solve_blasius_shooting(const ShootingConfig& config = {});
 
+/** @brief Безразмерные параметры вспомогательной задачи метода Тёпфера. */
 struct TopferConfig {
-    double xi_max = 10.0;
-    std::size_t steps = 1000;
-    double decay_tolerance = 1.0e-10;
+    double xi_max = 10.0; ///< Положительная конечная граница вспомогательной координаты xi.
+    std::size_t steps = 1000; ///< Число равномерных шагов по xi.
+    double decay_tolerance = 1.0e-10; ///< Положительный допуск на |g''(xi_max)|.
 };
 
+/** @brief Исход метода Тёпфера и диагностики затухания. */
 enum class TopferStatus {
-    success,
-    invalid_parameters,
-    numerical_error,
-    insufficient_domain
+    success, ///< Масштабирование выполнено, критерий затухания соблюдён.
+    invalid_parameters, ///< Недопустимые параметры или размер сетки.
+    numerical_error, ///< Ошибка задачи Коши, коэффициентов или преобразованного профиля.
+    insufficient_domain ///< Масштабирование выполнено, но |g''(xi_max)| выше допуска.
 };
 
+/** @brief Результат Тёпфера; расчётные величины безразмерны и значимы при непустом профиле. */
 struct TopferResult {
-    double s = 0.0;
-    double A = 0.0;
-    double a = 0.0;
-    std::vector<SimilaritySample> profile;
-    double eta_max = 0.0;
-    double auxiliary_ddf_end = 0.0;
-    TopferStatus status = TopferStatus::invalid_parameters;
-    std::size_t integrations = 0;
+    double s = 0.0; ///< Найденное f''(0)=a^3.
+    double A = 0.0; ///< Конечная вспомогательная производная g'(xi_max).
+    double a = 0.0; ///< Коэффициент масштабирования 1/sqrt(A).
+    std::vector<SimilaritySample> profile; ///< Профиль в координате eta=xi/a.
+    double eta_max = 0.0; ///< Фактическая конечная координата подобия.
+    double auxiliary_ddf_end = 0.0; ///< Вспомогательная g''(xi_max), до масштабирования.
+    TopferStatus status = TopferStatus::invalid_parameters; ///< Исход расчёта.
+    std::size_t integrations = 0; ///< Ноль при неверных параметрах, один при попытке расчёта.
 };
 
-// Exactly one auxiliary IVP for valid input. Success additionally requires
-// |g''(xi_max)| <= decay_tolerance; this is a diagnostic, not an error bound.
-// insufficient_domain retains the scaled profile for inspection.
-// Invalid or numerical failures return an empty profile. Allocation failures propagate.
+/**
+ * @brief Решает задачу Блазиуса неитерационным масштабированием Тёпфера.
+ * @details Один раз решает g'''+g*g''=0, {g,g',g''}(0)={0,0,1}.
+ * Вычисляет A=g'(xi_max), a=1/sqrt(A), s=a^3 и преобразует
+ * eta=xi/a, f=a*g, df=a^2*g', ddf=a^3*g''.
+ * @param config Область xi, сетка и положительный конечный допуск затухания.
+ * @return Коэффициенты и профиль; при неверных параметрах или численной ошибке профиль пуст.
+ * @throws std::bad_alloc При недостатке памяти для вспомогательного профиля.
+ * @post insufficient_domain сохраняет профиль; success требует |g''(xi_max)| <= decay_tolerance.
+ * @warning Критерий затухания не является строгой оценкой погрешности.
+ * Равенство f'(eta_max)=1 следует из масштабирования и не доказывает достижения асимптотики.
+ */
 [[nodiscard]] TopferResult solve_blasius_topfer(const TopferConfig& config = {});
 
-// Blasius equation: f''' + f * f'' = 0 (no factor of 0.5).
-// State components are {f, f', f''}; the system is autonomous.
+/**
+ * @brief Правая часть автономной системы для f'''+f*f''=0 без коэффициента 0.5.
+ * @param eta Безразмерная координата подобия; в автономной правой части не используется.
+ * @param state Безразмерное состояние {f, f', f''}.
+ * @return Вектор {f', f'', -f*f''}; исходное состояние не изменяется.
+ * @note Контроль конечности выполняется вызывающим интегратором.
+ */
 [[nodiscard]] inline numerics::State<3> blasius_rhs(
     double /* eta */, const numerics::State<3>& state)
 {
     return {state[1], state[2], -state[0] * state[2]};
 }
 
-} // namespace cfd::boundary_layer
+} // Пространство имён cfd::boundary_layer.

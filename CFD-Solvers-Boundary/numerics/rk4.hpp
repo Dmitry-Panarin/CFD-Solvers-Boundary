@@ -6,11 +6,29 @@
 
 namespace cfd::numerics {
 
+/** @brief Вектор состояния с фиксированной размерностью и компонентами double.
+ * @tparam N Число уравнений; единицы компонент задаются решаемой системой.
+ */
 template <std::size_t N>
 using State = std::array<double, N>;
 
-// The derivative accepts (double, const State<N>&) and returns State<N>.
-// Fixed-size stage storage does not allocate; the derivative controls its own allocations.
+/**
+ * @brief Выполняет один классический явный шаг Рунге — Кутты четвёртого порядка.
+ * @details Для y'=F(t,y) использует четыре стадии при t, t+h/2, t+h/2, t+h.
+ * Локальная погрешность O(h^5), глобальная O(h^4) для достаточно гладкой задачи.
+ * @tparam N Размерность системы.
+ * @tparam Derivative Тип вызываемого объекта F(double, const State<N>&), возвращающего State<N>.
+ * @param derivative Правая часть системы, допускающая четыре последовательных вызова.
+ * @param t Текущая независимая переменная.
+ * @param state Исходный вектор состояния.
+ * @param h Шаг в единицах t; может быть нулевым или отрицательным.
+ * @return Новое состояние при t+h.
+ * @throws Исключения из derivative передаются вызывающему коду.
+ * @pre Правая часть определена на всех стадиях шага.
+ * @post Исходное состояние не изменяется через переданную константную ссылку.
+ * @note Хранилище стадий не выделяет динамическую память; поведение derivative задаёт вызывающий код.
+ * @warning Контроль погрешности, конечности и адаптация шага отсутствуют; явная схема условно устойчива.
+ */
 template <std::size_t N, typename Derivative>
 [[nodiscard]] State<N> rk4_step(Derivative&& derivative, double t,
                               const State<N>& state, double h)
@@ -36,4 +54,4 @@ template <std::size_t N, typename Derivative>
     return result;
 }
 
-} // namespace cfd::numerics
+} // Пространство имён cfd::numerics.
