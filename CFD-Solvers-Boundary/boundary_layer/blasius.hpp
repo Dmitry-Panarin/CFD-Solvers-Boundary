@@ -72,6 +72,36 @@ struct ShootingResult {
 // Endpoint roots require zero bisection iterations. Allocation failures propagate.
 [[nodiscard]] ShootingResult solve_blasius_shooting(const ShootingConfig& config = {});
 
+struct TopferConfig {
+    double xi_max = 10.0;
+    std::size_t steps = 1000;
+    double decay_tolerance = 1.0e-10;
+};
+
+enum class TopferStatus {
+    success,
+    invalid_parameters,
+    numerical_error,
+    insufficient_domain
+};
+
+struct TopferResult {
+    double s = 0.0;
+    double A = 0.0;
+    double a = 0.0;
+    std::vector<SimilaritySample> profile;
+    double eta_max = 0.0;
+    double auxiliary_ddf_end = 0.0;
+    TopferStatus status = TopferStatus::invalid_parameters;
+    std::size_t integrations = 0;
+};
+
+// Exactly one auxiliary IVP for valid input. Success additionally requires
+// |g''(xi_max)| <= decay_tolerance; this is a diagnostic, not an error bound.
+// insufficient_domain retains the scaled profile for inspection.
+// Invalid or numerical failures return an empty profile. Allocation failures propagate.
+[[nodiscard]] TopferResult solve_blasius_topfer(const TopferConfig& config = {});
+
 // Blasius equation: f''' + f * f'' = 0 (no factor of 0.5).
 // State components are {f, f', f''}; the system is autonomous.
 [[nodiscard]] inline numerics::State<3> blasius_rhs(

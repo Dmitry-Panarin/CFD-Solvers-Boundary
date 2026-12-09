@@ -122,4 +122,55 @@ ShootingResult solve_blasius_shooting(const ShootingConfig& config)
     return result;
 }
 
+TopferResult solve_blasius_topfer(const TopferConfig& config)
+{
+    TopferResult result;
+    if (!std::isfinite(config.xi_max) || config.xi_max <= 0.0
+        || config.steps == 0 || config.steps >= result.profile.max_size()
+        || !std::isfinite(config.decay_tolerance) || config.decay_tolerance <= 0.0) {
+        return result;
+    }
+    const double h = config.xi_max / static_cast<double>(config.steps);
+    if (!std::isfinite(h) || h <= 0.0) {
+        return result;
+    }
+    result.integrations = 1;
+    auto auxiliary = integrate_blasius(1.0, config.xi_max, config.steps);
+    result.status = TopferStatus::numerical_error;
+    if (auxiliary.status != IntegrationStatus::success) {
+        return result;
+    }
+    const double A = auxiliary.profile.back().df;
+    if (!std::isfinite(A) || A <= 0.0) {
+        return result;
+    }
+    const double a = 1.0 / std::sqrt(A);
+    const double a2 = a * a;
+    const double s = a2 * a;
+    if (!std::isfinite(a) || a <= 0.0 || !std::isfinite(a2) || a2 <= 0.0
+        || !std::isfinite(s) || s <= 0.0) {
+        return result;
+    }
+    const double auxiliary_ddf_end = auxiliary.profile.back().ddf;
+    double previous_eta = -1.0;
+    for (auto& point : auxiliary.profile) {
+        // Scale the independent variable as well as all three state components.
+        point = {point.eta / a, a * point.f, a2 * point.df, s * point.ddf};
+        if (!std::isfinite(point.eta) || point.eta <= previous_eta
+            || !std::isfinite(point.f) || !std::isfinite(point.df) || !std::isfinite(point.ddf)) {
+            return result;
+        }
+        previous_eta = point.eta;
+    }
+    result.s = s;
+    result.A = A;
+    result.a = a;
+    result.auxiliary_ddf_end = auxiliary_ddf_end;
+    result.eta_max = auxiliary.profile.back().eta;
+    result.profile = std::move(auxiliary.profile);
+    result.status = std::abs(auxiliary_ddf_end) <= config.decay_tolerance
+                  ? TopferStatus::success : TopferStatus::insufficient_domain;
+    return result;
+}
+
 } // namespace cfd::boundary_layer

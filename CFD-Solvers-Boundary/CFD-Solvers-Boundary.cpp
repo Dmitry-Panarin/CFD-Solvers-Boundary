@@ -3,6 +3,8 @@
 #include "boundary_layer/blasius.hpp"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -361,6 +363,171 @@ bool check_blasius_shooting()
         && width_passed && endpoints_passed && invalid_passed && numerical_passed;
 }
 
+bool check_blasius_topfer()
+{
+    using namespace cfd::boundary_layer;
+    constexpr double reference = 0.469599988;
+    const TopferConfig config;
+    const auto result = solve_blasius_topfer(config);
+    // An independent IVP in the checker verifies every transformed component.
+    // This additional check is not part of the one-integration solver.
+    const auto auxiliary = integrate_blasius(1.0, config.xi_max, config.steps);
+    bool profile_passed = result.status == TopferStatus::success && result.integrations == 1
+        && result.profile.size() == config.steps + 1
+        && auxiliary.status == IntegrationStatus::success;
+    if (profile_passed) {
+        const double A = auxiliary.profile.back().df;
+        const double a = 1.0 / std::sqrt(A);
+        const double a2 = a * a;
+        const double a3 = a2 * a;
+        profile_passed = result.A == A && result.a == a && result.s == a3
+            && result.eta_max == config.xi_max / a
+            && result.auxiliary_ddf_end == auxiliary.profile.back().ddf;
+        double previous_eta = -1.0;
+        double previous_f = 0.0;
+        double previous_df = 0.0;
+        for (std::size_t i = 0; i < result.profile.size(); ++i) {
+            const auto& actual = result.profile[i];
+            const auto& source = auxiliary.profile[i];
+            // These indices label corresponding auxiliary and transformed points,
+            // not points of two independently integrated physical profiles.
+            profile_passed = profile_passed && actual.eta == source.eta / a
+                && actual.f == a * source.f && actual.df == a2 * source.df
+                && actual.ddf == a3 * source.ddf
+                && std::isfinite(actual.eta) && std::isfinite(actual.f)
+                && std::isfinite(actual.df) && std::isfinite(actual.ddf)
+                && actual.eta > previous_eta && actual.f >= previous_f - 1.0e-12
+                && actual.df >= previous_df - 1.0e-12 && actual.ddf >= -1.0e-12;
+            previous_eta = actual.eta;
+            previous_f = actual.f;
+            previous_df = actual.df;
+        }
+        const auto& first = result.profile.front();
+        profile_passed = profile_passed && first.eta == 0.0 && first.f == 0.0
+            && first.df == 0.0 && first.ddf == result.s
+            && std::abs(result.profile.back().df - 1.0) < 1.0e-14
+            && std::abs(result.s - reference) <= 1.0e-7;
+    }
+    std::array<double, 3> grid_s{};
+    bool grids_passed = true;
+    std::size_t grid_index = 0;
+    for (std::size_t steps : {250u, 500u, 1000u}) {
+        TopferConfig grid;
+        grid.steps = steps;
+        const auto computed = solve_blasius_topfer(grid);
+        grid_s[grid_index++] = computed.s;
+        grids_passed = grids_passed && computed.status == TopferStatus::success
+            && computed.integrations == 1 && std::abs(computed.s - reference) <= 1.0e-7;
+        std::cout << "Topfer grid steps=" << steps << " s=" << computed.s
+                  << " error=" << std::abs(computed.s - reference)
+                  << " A=" << computed.A << " a=" << computed.a
+                  << " eta_max=" << computed.eta_max << "\n";
+    }
+    const double grid_order = std::log2(std::abs(grid_s[0] - grid_s[1])
+                                    / std::abs(grid_s[1] - grid_s[2]));
+    grids_passed = grids_passed && std::isfinite(grid_order) && grid_order > 3.8 && grid_order < 4.2;
+    std::cout << "Topfer grid order=" << grid_order << "\n";
+    bool domains_passed = true;
+    for (int end : {4, 6, 8, 10, 12}) {
+        TopferConfig domain;
+        domain.xi_max = static_cast<double>(end);
+        domain.steps = static_cast<std::size_t>(end) * 100;
+        const auto computed = solve_blasius_topfer(domain);
+        const auto expected_status = std::abs(computed.auxiliary_ddf_end) <= domain.decay_tolerance
+                                   ? TopferStatus::success : TopferStatus::insufficient_domain;
+        domains_passed = domains_passed && computed.status == expected_status
+            && computed.integrations == 1 && computed.profile.size() == domain.steps + 1;
+        std::cout << "Topfer domain xi_max=" << end << " h_xi=0.01 s=" << computed.s
+                  << " error=" << std::abs(computed.s - reference)
+                  << " eta_max=" << computed.eta_max << " gddf_end=" << computed.auxiliary_ddf_end
+                  << " status=" << (computed.status == TopferStatus::success ? "success" : "insufficient_domain")
+                  << "\n";
+    }
+    const auto invalid = [](const TopferConfig& bad) {
+        const auto computed = solve_blasius_topfer(bad);
+        return computed.status == TopferStatus::invalid_parameters
+            && computed.integrations == 0 && computed.profile.empty();
+    };
+    bool invalid_passed = true;
+    for (double bad : {0.0, -1.0, std::numeric_limits<double>::infinity(),
+                       std::numeric_limits<double>::quiet_NaN()}) {
+        TopferConfig bad_config;
+        bad_config.xi_max = bad;
+        invalid_passed = invalid(bad_config) && invalid_passed;
+        bad_config = {}; bad_config.decay_tolerance = bad;
+        invalid_passed = invalid(bad_config) && invalid_passed;
+    }
+    TopferConfig bad;
+    bad.steps = 0;
+    invalid_passed = invalid(bad) && invalid_passed;
+    bad = {}; bad.steps = std::numeric_limits<std::size_t>::max();
+    invalid_passed = invalid(bad) && invalid_passed;
+    bad = {}; bad.xi_max = std::numeric_limits<double>::denorm_min();
+    invalid_passed = invalid(bad) && invalid_passed;
+    bad = {}; bad.xi_max = 1.0;
+    const auto short_domain = solve_blasius_topfer(bad);
+    const bool short_passed = short_domain.status == TopferStatus::insufficient_domain
+        && short_domain.integrations == 1 && short_domain.profile.size() == bad.steps + 1
+        && std::abs(short_domain.profile.back().df - 1.0) < 1.0e-14
+        && std::abs(short_domain.auxiliary_ddf_end) > bad.decay_tolerance;
+    bad = {}; bad.xi_max = 1.0e100; bad.steps = 1;
+    const auto failed = solve_blasius_topfer(bad);
+    const bool numerical_passed = failed.status == TopferStatus::numerical_error
+        && failed.integrations == 1 && failed.profile.empty();
+    const auto shooting = solve_blasius_shooting();
+    const bool comparison_passed = shooting.status == ShootingStatus::success
+        && result.status == TopferStatus::success && std::abs(shooting.s - result.s) < 1.0e-7;
+    std::cout << "Shooting vs Topfer |delta_s|=" << std::abs(shooting.s - result.s) << "\n";
+#ifdef NDEBUG
+    // Time complete solver calls, including result construction, but no console I/O.
+    // Warm up both methods; alternate their measurement order to reduce ordering bias.
+    const auto warm_shooting = solve_blasius_shooting();
+    const auto warm_topfer = solve_blasius_topfer();
+    bool timing_passed = warm_shooting.status == ShootingStatus::success
+                     && warm_topfer.status == TopferStatus::success;
+    std::array<double, 31> shooting_times{};
+    std::array<double, 31> topfer_times{};
+    for (std::size_t i = 0; i < shooting_times.size(); ++i) {
+        const auto time_shooting = [&] {
+            const auto start = std::chrono::steady_clock::now();
+            const auto computed = solve_blasius_shooting();
+            const auto stop = std::chrono::steady_clock::now();
+            shooting_times[i] = std::chrono::duration<double, std::micro>(stop - start).count();
+            timing_passed = timing_passed && computed.status == ShootingStatus::success
+                && computed.s == shooting.s && computed.profile.size() == 1001;
+        };
+        const auto time_topfer = [&] {
+            const auto start = std::chrono::steady_clock::now();
+            const auto computed = solve_blasius_topfer();
+            const auto stop = std::chrono::steady_clock::now();
+            topfer_times[i] = std::chrono::duration<double, std::micro>(stop - start).count();
+            timing_passed = timing_passed && computed.status == TopferStatus::success
+                && computed.s == result.s && computed.profile.size() == 1001;
+        };
+        if (i % 2 == 0) { time_shooting(); time_topfer(); }
+        else { time_topfer(); time_shooting(); }
+    }
+    std::sort(shooting_times.begin(), shooting_times.end());
+    std::sort(topfer_times.begin(), topfer_times.end());
+    std::cout << "Release benchmark (31 runs, microseconds; destruction excluded):\n"
+              << "Shooting eta_max=10 steps=1000 s=" << shooting.s
+              << " error=" << std::abs(shooting.s - reference)
+              << " integrations=" << shooting.integrations << " median_us=" << shooting_times[15] << "\n"
+              << "Topfer xi_max=10 steps=1000 eta_max=" << result.eta_max << " s=" << result.s
+              << " error=" << std::abs(result.s - reference)
+              << " integrations=" << result.integrations << " median_us=" << topfer_times[15]
+              << " ratio=" << shooting_times[15] / topfer_times[15] << "\n";
+#else
+    const bool timing_passed = true;
+#endif
+    std::cout << "Topfer checks: profile=" << profile_passed << " grids=" << grids_passed
+              << " domains=" << domains_passed << " invalid=" << invalid_passed
+              << " insufficient_domain=" << short_passed << " numerical=" << numerical_passed
+              << " comparison=" << comparison_passed << " timing=" << timing_passed << " (1=PASS)\n";
+    return profile_passed && grids_passed && domains_passed && invalid_passed && short_passed
+        && numerical_passed && comparison_passed && timing_passed;
+}
+
 } // namespace
 
 int main()
@@ -369,7 +536,8 @@ int main()
     const bool blasius_passed = check_blasius();
     const bool integration_passed = check_blasius_integration();
     const bool shooting_passed = check_blasius_shooting();
-    const bool passed = rk4_passed && blasius_passed && integration_passed && shooting_passed;
+    const bool topfer_passed = check_blasius_topfer();
+    const bool passed = rk4_passed && blasius_passed && integration_passed && shooting_passed && topfer_passed;
     std::cout << (passed ? "All checks passed.\n" : "Checks failed.\n");
     return passed ? 0 : 1;
 }
