@@ -1,5 +1,7 @@
 ﻿#include "numerics/rk4.hpp"
 
+#include "boundary_layer/blasius.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -74,6 +76,35 @@ int main()
     passed = passed && extra_passed;
     std::cout << "Input preservation, zero step, backward step: "
               << (extra_passed ? "PASS" : "FAIL") << "\n";
+    using cfd::boundary_layer::blasius_rhs;
+    const State<3> sample{1.0, 2.0, 3.0};
+    const State<3> wall{0.0, 0.0, 0.5};
+    const State<3> zero{};
+    const bool sample_passed = blasius_rhs(0.0, sample) == State<3>{2.0, 3.0, -3.0};
+    const bool wall_passed = blasius_rhs(0.0, wall) == State<3>{0.0, 0.5, 0.0};
+    const bool zero_passed = blasius_rhs(0.0, zero) == zero;
+    const bool autonomy_passed = blasius_rhs(7.0, sample) == blasius_rhs(0.0, sample);
+    const bool rhs_passed = sample_passed && wall_passed && zero_passed && autonomy_passed;
+    std::cout << "Blasius RHS {1, 2, 3}: " << (sample_passed ? "PASS" : "FAIL") << "\n"
+              << "Blasius RHS {0, 0, 0.5}: " << (wall_passed ? "PASS" : "FAIL") << "\n"
+              << "Blasius RHS zero: " << (zero_passed ? "PASS" : "FAIL") << "\n"
+              << "Blasius autonomy: " << (autonomy_passed ? "PASS" : "FAIL") << "\n";
+    // Reference values from a hand evaluation of the four RK4 stages.
+    const auto blasius_next = rk4_step(blasius_rhs, 0.0, wall, 0.1);
+    const State<3> expected{0.0025, 0.049998958333333333, 0.4999583359375};
+    bool step_passed = true;
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        step_passed = step_passed && std::isfinite(blasius_next[i])
+                   && std::abs(blasius_next[i] - expected[i]) < 1.0e-14;
+    }
+    const bool preserved = sample == State<3>{1.0, 2.0, 3.0}
+                        && wall == State<3>{0.0, 0.0, 0.5} && zero == State<3>{};
+    std::cout << "Blasius RHS cases and autonomy: " << (rhs_passed ? "PASS" : "FAIL") << "\n"
+              << "Blasius RK4 step (h=0.1): {" << blasius_next[0] << ", "
+              << blasius_next[1] << ", " << blasius_next[2] << "} "
+              << (step_passed ? "PASS" : "FAIL") << "\n"
+              << "Blasius input preservation: " << (preserved ? "PASS" : "FAIL") << "\n";
+    passed = passed && rhs_passed && step_passed && preserved;
     std::cout << (passed ? "All checks passed.\n" : "Checks failed.\n");
     return passed ? 0 : 1;
 }

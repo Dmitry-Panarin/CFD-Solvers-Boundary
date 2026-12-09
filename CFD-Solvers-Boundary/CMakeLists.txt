@@ -3,7 +3,12 @@
 #
 
 # Добавьте источник в исполняемый файл этого проекта.
-add_executable (CFD-Solvers-Boundary "CFD-Solvers-Boundary.cpp" "CFD-Solvers-Boundary.h" "numerics/rk4.hpp")
+add_executable (CFD-Solvers-Boundary
+  "CFD-Solvers-Boundary.cpp"
+  "CFD-Solvers-Boundary.h"
+  "numerics/rk4.hpp"
+  "boundary_layer/blasius.hpp"
+)
 
 if (MSVC)
   target_compile_options(CFD-Solvers-Boundary PRIVATE /W4 /permissive-)
