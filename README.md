@@ -4,6 +4,12 @@ Version **0.1.0**, prepared for review; no release tag or GitHub Release is crea
 A scientific and engineering laboratory for the normalized Blasius boundary-layer
 problem `f''' + f*f'' = 0` (without the factor 0.5).
 
+The optional **CFD Boundary Layer Laboratory** desktop prototype displays
+Blasius and Falkner–Skan similarity solutions, reconstructed flow fields,
+passive particles, streamlines and section metrics. See the
+[Russian user and build guide](docs/visualizer.md) for controls, graphics
+dependencies, numerical verification criteria, and CSV output.
+
 ## Features
 
 - Classical RK4 for fixed-size ODE systems, using C++20 and `double`.
@@ -44,10 +50,12 @@ benchmarks/blasius_benchmark.cpp
 
 | CMake target | Purpose |
 | --- | --- |
-| `cfd_core` | Static library: numerical solvers and the method-independent CSV writer. |
+| `cfd_core` | Static library: solvers, profile interpolation, physical fields, particle advection and CSV writers. |
 | `CFD-Solvers-Boundary` | Minimal CLI and standalone demonstration; defaults to Topfer. |
 | `cfd_tests` | Six independent groups registered with CTest; enabled by `BUILD_TESTING=ON` (default). |
 | `cfd_benchmarks` | Standalone Shooting/Topfer experiments and median timing table. |
+| `cfd_flow_tests` | Six graphics-independent verification groups for the laboratory. |
+| `cfd_visualizer` | Desktop laboratory, enabled by `-DCFD_BUILD_VISUALIZER=ON`. |
 
 All executables link to `cfd_core`. Solver implementations are compiled once;
 RK4 remains header-only. The CSV module uses the shared profile type without
@@ -70,7 +78,9 @@ ctest --test-dir out/build/x64-release --output-on-failure
 ```
 
 The groups are `rk4`, `blasius_rhs`, `blasius_ivp`, `blasius_shooting`,
-`blasius_topfer` and `csv_export`. Checks remain active in Release; no mandatory
+`blasius_topfer` and `csv_export`. Additional groups cover Falkner–Skan,
+interpolation, flow fields, boundary-layer metrics, particles and experiment
+export. Checks remain active in Release; no mandatory
 check uses `assert`. Failures report the condition and source location.
 
 ```bat
