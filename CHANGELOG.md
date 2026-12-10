@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0-alpha.1
+
+First experimental release of CFD Boundary Layer Laboratory. Intended for
+evaluating the visualization and numerical workflows.
+
+- Optional raylib desktop visualizer for Blasius and Falkner–Skan profiles,
+  velocity fields, streamlines, passive particles, and section metrics.
+- Spatial mesh and color-map overlays, interactive section selection, and
+  profile plots. The interface includes the JetBrains Mono font.
+- Export of profiles, reconstructed fields, metrics, and experiment settings.
+- Twelve CTest groups covering numerical solvers, interpolation, velocity
+  fields, boundary-layer metrics, advection, and CSV export.
+- Windows and Linux build presets and a visualizer guide.
+- The CLI reports the full prerelease version supplied by CMake.
+
 ## 0.1.0 — prepared, not published
 
 First-stage Blasius Solver functionality:
@@ -18,5 +33,5 @@ First-stage Blasius Solver functionality:
 - Russian Doxygen-style source documentation and mathematical guide in `docs/blasius.md`.
 - MSVC `/W4 /permissive- /utf-8`, CMake presets and an English README.
 
-Version 0.1.0 is set in CMake. No release tag or GitHub Release has been created.
-Generated numerical results remain outside version control under `out/`.
+The 0.1.0 baseline was prepared for review without a release tag.
+Generated numerical results were kept under `out/`.

@@ -1,9 +1,15 @@
 # CFD Boundary Layer Laboratory
 
+**v0.3.0-alpha.1 · Experimental prerelease**
+
 A C++20 numerical toolkit and interactive raylib visualizer for laminar
 boundary layers. Solve the Blasius or Falkner–Skan equations, inspect the
 reconstructed velocity field and boundary-layer metrics, and export the
 results to CSV.
+
+This alpha is intended for evaluation of the numerical and visualization
+workflows. See [release notes](CHANGELOG.md) and
+[current limitations](#current-limitations).
 
 ![Blasius flow with a normalized velocity map, passive particles, and the boundary-layer thickness curve](docs/images/blasius.png)
 

@@ -1,7 +1,7 @@
-# Отчёт для ревью CFD Boundary Layer Laboratory
+# Проверка прототипа CFD Boundary Layer Laboratory
 
-Рабочая ветка — `feature/raylib-boundary-layer-prototype` от `ce116b6`.
-Изменения подготовлены в рабочей копии для ревью. Коммитов и публикации нет.
+В отчёте зафиксированы измерения и проверки прототипа, вошедшего в
+экспериментальную версию v0.3.0-alpha.1.
 
 ## Что реализовано
 
@@ -144,8 +144,3 @@ Windows smoke test открыл окно 1600 × 900 на Intel HD Graphics 520.
   следует сравнить большие сетки и 10000 частиц при включённых следах.
 - Следующий платформенный прогон — штатные пресеты MSVC x64 на
   машине с установленным Visual Studio C++.
-
-Подходящие сообщения для двух коммитов после ревью:
-
-- `Add verified Falkner-Skan solver and boundary-layer flow core`
-- `Add raylib laboratory with JetBrains Mono, controls, and experiment export`

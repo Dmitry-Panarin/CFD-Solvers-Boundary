@@ -93,7 +93,7 @@ int main(int argc, char* argv[])
             }
         }
         if (help) {
-            std::cout << "CFD-Solvers-Boundary 0.1.0\n"
+            std::cout << "CFD-Solvers-Boundary " << CFD_VERSION << '\n'
                       << "Usage: CFD-Solvers-Boundary [--method shooting|topfer] [--output path.csv] [--help]\n"
                       << "Default: Topfer demonstration without export. Existing output files are overwritten.\n"
                       << "Quote paths containing spaces. Parent directories must already exist.\n";
