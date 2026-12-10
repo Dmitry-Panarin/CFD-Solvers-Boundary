@@ -15,6 +15,7 @@ target_include_directories(cfd_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(cfd_core PUBLIC cxx_std_20)
 
 add_executable(CFD-Solvers-Boundary "CFD-Solvers-Boundary.cpp" "CFD-Solvers-Boundary.h")
+target_compile_definitions(CFD-Solvers-Boundary PRIVATE CFD_VERSION="${CFD_VERSION}")
 target_link_libraries(CFD-Solvers-Boundary PRIVATE cfd_core)
 
 add_executable(cfd_benchmarks "${PROJECT_SOURCE_DIR}/benchmarks/blasius_benchmark.cpp")

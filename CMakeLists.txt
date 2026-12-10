@@ -9,7 +9,12 @@ if (POLICY CMP0141)
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<IF:$<AND:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>,$<$<CONFIG:Debug,RelWithDebInfo>:EditAndContinue>,$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>>")
 endif()
 
-project ("CFD-Solvers-Boundary" VERSION 0.1.0)
+project ("CFD-Solvers-Boundary" VERSION 0.3.0)
+set(CFD_VERSION_PRERELEASE "alpha.1")
+set(CFD_VERSION "${PROJECT_VERSION}")
+if(CFD_VERSION_PRERELEASE)
+  string(APPEND CFD_VERSION "-${CFD_VERSION_PRERELEASE}")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
