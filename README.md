@@ -1,22 +1,64 @@
-# CFD-Solvers-Boundary
+# CFD Boundary Layer Laboratory
 
-Version **0.1.0**, prepared for review; no release tag or GitHub Release is created.
-A scientific and engineering laboratory for the normalized Blasius boundary-layer
-problem `f''' + f*f'' = 0` (without the factor 0.5).
+A C++20 numerical toolkit and interactive raylib visualizer for laminar
+boundary layers. Solve the Blasius or Falkner–Skan equations, inspect the
+reconstructed velocity field and boundary-layer metrics, and export the
+results to CSV.
 
-The optional **CFD Boundary Layer Laboratory** desktop prototype displays
-Blasius and Falkner–Skan similarity solutions, reconstructed flow fields,
-passive particles, streamlines and section metrics. See the
-[Russian user and build guide](docs/visualizer.md) for controls, graphics
-dependencies, numerical verification criteria, and CSV output.
+![Blasius flow with a normalized velocity map, passive particles, and the boundary-layer thickness curve](docs/images/blasius.png)
+
+*Blasius flow. The color scale shows `u/Ue`. The orange curve marks
+`delta99`, and the panel on the right shows the similarity profile and
+local metrics at the selected station.*
+
+## Quick start
+
+Use a C++20 compiler, CMake 3.21 or newer, and Ninja. The visualizer fetches
+a pinned version of raylib on the first configure. Linux graphics
+prerequisites and the MinGW-w64 build command are in the
+[visualizer guide in Russian](docs/visualizer.md).
+
+**Windows (MSVC)** · Run from the repository root in an x64 Native Tools Command Prompt.
+
+```bat
+cmake --preset x64-release -DCFD_BUILD_VISUALIZER=ON
+cmake --build out/build/x64-release
+out\build\x64-release\CFD-Solvers-Boundary\cfd_visualizer.exe
+```
+
+**Linux**
+
+```sh
+cmake --preset linux-release -DCFD_BUILD_VISUALIZER=ON
+cmake --build out/build/linux-release
+./out/build/linux-release/CFD-Solvers-Boundary/cfd_visualizer
+```
+
+### First experiment
+
+1. Press **Space** to start or pause the particles in the initial Blasius field.
+2. Select **Falkner-Skan**, enter `-0.18` in the `beta` field, and click **Recalculate flow**.
+3. Click the flow field to select a station. Use the graph arrows on the right
+   to browse the similarity profiles, velocity components, thickness, and skin friction.
+4. Click **Export CSV** to save the active profile, field, metrics, and
+   configuration under `out/visualizer/experiment-N`.
+
+![Falkner–Skan flow at beta minus 0.18 with the transverse velocity map, grid, and transverse velocity profile](docs/images/falkner-skan.png)
+
+*Falkner–Skan at β = −0.18. The grid, streamlines, and transverse velocity
+`v` show how the flow changes across the layer.*
 
 ## Features
 
 - Classical RK4 for fixed-size ODE systems, using C++20 and `double`.
 - Full-profile initial-value integration with finite-state checks and explicit statuses.
 - Bisection shooting and independent, non-iterative Topfer scaling.
+- Falkner–Skan continuation on the forward-flow branch for β ∈ [−0.18, 1.0],
+  with checks under mesh refinement and domain extension.
+- Bilinearly sampled velocity fields, passive particles, and section metrics
+  including `delta99`, displacement and momentum thickness, and skin friction.
 - CSV export with exact finite-double round trips, independent of stream locale.
-- Six independent CTest groups and standalone comparative benchmarks.
+- Twelve CTest groups and standalone comparative benchmarks.
 - Russian Doxygen-style source comments, English identifiers, UTF-8 source files.
 
 See the [mathematical guide in Russian](docs/blasius.md) for normalization,
@@ -25,8 +67,8 @@ for the first-version feature list.
 
 ## Requirements and architecture
 
-Windows, Visual Studio with Desktop development with C++, CMake 3.21 or newer
-and Ninja. No third-party runtime, CLI or test libraries are required.
+The CLI, computational core, benchmarks, and tests build without raylib.
+The graphics target is enabled with `CFD_BUILD_VISUALIZER=ON`.
 MSVC targets use `/W4 /permissive- /utf-8`; C++ compiler extensions are disabled.
 
 ```text
@@ -34,17 +76,24 @@ CMakeLists.txt
 CMakePresets.json
 README.md
 CHANGELOG.md
-docs/blasius.md
+docs/
+  blasius.md
+  visualizer.md
+  prototype-review.md
+  images/
 CFD-Solvers-Boundary/
   CMakeLists.txt
   CFD-Solvers-Boundary.cpp
   CFD-Solvers-Boundary.h
-  numerics/rk4.hpp
-  boundary_layer/blasius.hpp
-  boundary_layer/blasius.cpp
-  io/csv_export.hpp
-  io/csv_export.cpp
-tests/numerical_tests.cpp
+  numerics/
+  boundary_layer/
+  flow/
+  simulation/
+  io/
+  visualization/
+tests/
+  numerical_tests.cpp
+  flow_tests.cpp
 benchmarks/blasius_benchmark.cpp
 ```
 
@@ -61,21 +110,25 @@ All executables link to `cfd_core`. Solver implementations are compiled once;
 RK4 remains header-only. The CSV module uses the shared profile type without
 calling either solver. Computation does not depend on console or file I/O.
 
-## Build and test
+## Headless build and tests
 
 Open the root folder in Visual Studio and select `x64-debug` or `x64-release`.
 Alternatively, use an x64 Native Tools Command Prompt with CMake and Ninja on
 PATH, from the repository root:
 
 ```bat
-cmake --preset x64-debug
+cmake --preset x64-debug -DCFD_BUILD_VISUALIZER=OFF
 cmake --build out/build/x64-debug
 ctest --test-dir out/build/x64-debug --output-on-failure
 
-cmake --preset x64-release
+cmake --preset x64-release -DCFD_BUILD_VISUALIZER=OFF
 cmake --build out/build/x64-release
 ctest --test-dir out/build/x64-release --output-on-failure
 ```
+
+On Linux, use the `linux-debug` and `linux-release` presets and matching
+directories under `out/build/`. Verified configurations and numerical results
+are listed in the [prototype review report](docs/prototype-review.md).
 
 The groups are `rk4`, `blasius_rhs`, `blasius_ivp`, `blasius_shooting`,
 `blasius_topfer` and `csv_export`. Additional groups cover Falkner–Skan,
@@ -89,7 +142,7 @@ ctest --test-dir out/build/x64-release -R "^csv_export$" --output-on-failure
 out\build\x64-release\CFD-Solvers-Boundary\cfd_tests.exe blasius_topfer
 ```
 
-## Run and export
+## CLI and profile export
 
 No arguments means a Topfer demonstration without creating a file. The CLI
 reports solver status, `f''(0)`, integration count, point count and actual endpoint.
@@ -153,10 +206,12 @@ Profiles from different solvers are not compared by array index.
 
 ## Current limitations
 
-- Only the stated Blasius normalization and fixed-step RK4 are implemented.
-- No adaptive error control, automatic domain extension or rigorous total-error bound.
-- Topfer's final slope equals one by construction; its decay check is diagnostic.
-- Successful initial-value integration alone does not solve the far-field boundary condition.
-- CLI options select only the solver and output path; numerical settings use the C++ configuration structs.
-- No GUI, interpolation, dimensional velocity field, additional flow models or HTML documentation generator.
-- CSV contains only the four profile columns; run configuration is recorded separately in the guide and console output.
+- The flow model assumes a steady laminar similarity boundary layer.
+  The Falkner–Skan solver follows the forward-flow branch.
+- The solvers use fixed grids. Mesh and domain checks estimate sensitivity.
+  Topfer's final slope equals one by construction, and its decay check provides
+  an additional diagnostic.
+- The Blasius CLI exposes solver and output selection. Its numerical settings
+  are available through the C++ configuration structs.
+- The visualizer recalculates synchronously. Large grids and particle counts
+  can reduce playback speed.
