@@ -16,6 +16,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
+option(CFD_BUILD_VISUALIZER "Build the raylib boundary-layer laboratory" OFF)
 
 # Включите подпроекты.
 add_subdirectory ("CFD-Solvers-Boundary")
